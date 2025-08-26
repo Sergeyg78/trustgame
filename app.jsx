@@ -1,340 +1,184 @@
 import React, { useState, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
-import { WagmiConfig, createConfig } from 'wagmi';
-import { ConnectKitProvider, ConnectKitButton, getDefaultConfig } from 'connectkit';
-import { polygonMumbai, sepolia } from 'wagmi/chains';
 const WalletConnection = window.WalletConnection;
-const GameInterface = window.GameInterface;
-const ReputationSystem = window.ReputationSystem;
-const NFTBadgeSystem = window.NFTBadgeSystem;
-const GameHistory = window.GameHistory;
-// Define Intuition Testnet
-const intuitionTestnet = {
-  id: 1025,
-  name: 'Intuition Testnet',
-  network: 'intuition',
-  nativeCurrency: {
-    decimals: 18,
-    name: 'TRUST',
-    symbol: 'TRUST',
-  },
-  rpcUrls: {
-    default: {
-      http: ['https://rpc.intuition.systems'],
-    },
-    public: {
-      http: ['https://rpc.intuition.systems'],
-    },
-  },
-  blockExplorers: {
-    default: {
-      name: 'Intuition Explorer',
-      url: 'https://testnet.explorer.intuition.systems',
-    },
-  },
-  testnet: true,
-};
-
-const config = createConfig(
-  getDefaultConfig({
-    appName: 'TRUST Game',
-    appDescription: 'Blockchain-based behavioral economics game exploring trust and reciprocity',
-    appUrl: 'https://trustgame.intuition.systems',
-    appIcon: 'https://trustgame.intuition.systems/icon.png',
-    walletConnectProjectId: process.env.REACT_APP_WC_PROJECT_ID || '2b26c45f0123456789abcdef12345678',
-    chains: [intuitionTestnet, sepolia],
-  })
-);
-
+const GameLobby = window.GameLobby;
+const GameBoard = window.GameBoard;
+const GameResults = window.GameResults;
+const TrustGameContract = window.TrustGameContract;
 function App() {
-  const [activeTab, setActiveTab] = useState('game');
-  const [gameState, setGameState] = useState({
-    currentRound: 0,
-    totalRounds: 5,
-    isGameActive: false,
-    gameId: null,
-    playerRole: null, // 'trustor' or 'trustee'
-    playerTokens: 100,
-    roundData: [],
-    hiddenMultiplier: null,
-    hiddenReputationScore: 0,
-    gameComplete: false,
-    winner: null,
-    trustworthyBadgeEligible: false
-  });
-
-  const [aiOpponent, setAIOpponent] = useState({
-    tokens: 100,
-    strategy: 'random', // 'aggressive', 'conservative', 'random', 'reciprocal'
-    trustLevel: 0.5
-  });
+  const [account, setAccount] = useState(null);
+  const [gameState, setGameState] = useState('lobby'); // lobby, playing, results
+  const [currentGame, setCurrentGame] = useState(null);
+  const [playerRole, setPlayerRole] = useState(null); // 'trustor' or 'trustee'
+  const [gameContract, setGameContract] = useState(null);
+  const [networkInfo, setNetworkInfo] = useState(null);
+  const [isConnecting, setIsConnecting] = useState(false);
 
   useEffect(() => {
-    // Initialize game state
-    const newGameId = `game_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-    setGameState(prev => ({
-      ...prev,
-      gameId: newGameId
-    }));
-  }, []);
-
-  const startNewGame = () => {
-    const newGameId = `game_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-    setGameState({
-      currentRound: 0,
-      totalRounds: 5,
-      isGameActive: true,
-      gameId: newGameId,
-      playerRole: null,
-      playerTokens: 100,
-      roundData: [],
-      hiddenMultiplier: null,
-      hiddenReputationScore: 0,
-      gameComplete: false,
-      winner: null,
-      trustworthyBadgeEligible: false
-    });
-    setAIOpponent({
-      tokens: 100,
-      strategy: ['aggressive', 'conservative', 'random', 'reciprocal'][Math.floor(Math.random() * 4)],
-      trustLevel: Math.random()
-    });
-  };
-
-  const selectRole = (role) => {
-    setGameState(prev => ({
-      ...prev,
-      playerRole: role,
-      currentRound: 1
-    }));
-  };
-
-  const playRound = (playerAction) => {
-    if (gameState.currentRound > gameState.totalRounds) return;
-
-    // Generate hidden multiplier for this round
-    const hiddenMultiplier = 1.5 + Math.random() * 2; // 1.5x to 3.5x
-    
-    // AI decision based on strategy
-    let aiAction = 0;
-    const { strategy, trustLevel } = aiOpponent;
-    
-    if (gameState.playerRole === 'trustor') {
-      // Player sends, AI receives and decides how much to return
-      const tokensReceived = playerAction * hiddenMultiplier;
-      
-      switch (strategy) {
-        case 'aggressive':
-          aiAction = Math.floor(tokensReceived * 0.2); // Returns 20%
-          break;
-        case 'conservative':
-          aiAction = Math.floor(tokensReceived * 0.6); // Returns 60%
-          break;
-        case 'reciprocal':
-          aiAction = Math.floor(tokensReceived * (playerAction / 50)); // Matches player's trust level
-          break;
-        default:
-          aiAction = Math.floor(tokensReceived * Math.random()); // Random
-      }
-    } else {
-      // AI sends, player receives
-      switch (strategy) {
-        case 'aggressive':
-          aiAction = Math.floor(aiOpponent.tokens * 0.8); // Sends 80%
-          break;
-        case 'conservative':
-          aiAction = Math.floor(aiOpponent.tokens * 0.3); // Sends 30%
-          break;
-        default:
-          aiAction = Math.floor(aiOpponent.tokens * Math.random()); // Random
-      }
+    if (account) {
+      initializeContract();
+      checkNetwork();
     }
+  }, [account]);
 
-    // Calculate round results
-    const roundData = {
-      round: gameState.currentRound,
-      playerAction,
-      aiAction,
-      hiddenMultiplier,
-      playerRole: gameState.playerRole,
-      tokensMultiplied: gameState.playerRole === 'trustor' ? playerAction * hiddenMultiplier : aiAction * hiddenMultiplier,
-      playerTokensChange: 0,
-      aiTokensChange: 0,
-      timestamp: Date.now()
-    };
-
-    if (gameState.playerRole === 'trustor') {
-      // Player sends tokens, receives back from AI
-      roundData.playerTokensChange = -playerAction + aiAction;
-      roundData.aiTokensChange = playerAction * hiddenMultiplier - aiAction;
-    } else {
-      // AI sends tokens, player decides how much to return
-      const tokensReceived = aiAction * hiddenMultiplier;
-      roundData.playerTokensChange = tokensReceived - playerAction;
-      roundData.aiTokensChange = -aiAction + playerAction;
-    }
-
-    // Update reputation score (hidden)
-    const trustRatio = gameState.playerRole === 'trustor' 
-      ? playerAction / gameState.playerTokens 
-      : playerAction / (aiAction * hiddenMultiplier);
-    
-    const reputationIncrease = Math.max(0, trustRatio * 10);
-
-    // Update game state
-    const newRoundData = [...gameState.roundData, roundData];
-    const newPlayerTokens = gameState.playerTokens + roundData.playerTokensChange;
-    const newAITokens = aiOpponent.tokens + roundData.aiTokensChange;
-    const newReputationScore = gameState.hiddenReputationScore + reputationIncrease;
-
-    setGameState(prev => ({
-      ...prev,
-      currentRound: prev.currentRound + 1,
-      roundData: newRoundData,
-      playerTokens: newPlayerTokens,
-      hiddenReputationScore: newReputationScore,
-      gameComplete: prev.currentRound >= prev.totalRounds,
-      trustworthyBadgeEligible: newReputationScore > 25 // Threshold for badge eligibility
-    }));
-
-    setAIOpponent(prev => ({
-      ...prev,
-      tokens: newAITokens,
-      trustLevel: Math.min(1, prev.trustLevel + (trustRatio * 0.1)) // AI learns from player behavior
-    }));
-
-    // Check if game is complete
-    if (gameState.currentRound >= gameState.totalRounds) {
-      determineWinner(newRoundData, newReputationScore);
+  const initializeContract = async () => {
+    try {
+      const contract = new TrustGameContract();
+      await contract.initialize();
+      setGameContract(contract);
+    } catch (error) {
+      console.error('Contract initialization failed:', error);
     }
   };
 
-  const determineWinner = (finalRoundData, finalReputationScore) => {
-    // Calculate total trust demonstrated
-    const playerTrustScore = finalRoundData.reduce((total, round) => {
-      if (round.playerRole === 'trustor') {
-        return total + (round.playerAction / 100); // Normalize trust given
-      } else {
-        return total + (round.playerAction / (round.aiAction * round.hiddenMultiplier)); // Reciprocity
+  const checkNetwork = async () => {
+    if (window.ethereum) {
+      try {
+        const chainId = await window.ethereum.request({ method: 'eth_chainId' });
+        const INTUITION_TESTNET_ID = '0x16C7'; // 5831 in hex
+        
+        if (chainId !== INTUITION_TESTNET_ID) {
+          try {
+            await window.ethereum.request({
+              method: 'wallet_switchEthereumChain',
+              params: [{ chainId: INTUITION_TESTNET_ID }],
+            });
+          } catch (switchError) {
+            if (switchError.code === 4902) {
+              await window.ethereum.request({
+                method: 'wallet_addEthereumChain',
+                params: [{
+                  chainId: INTUITION_TESTNET_ID,
+                  chainName: 'Intuition Testnet',
+                  nativeCurrency: {
+                    name: 'TRUST',
+                    symbol: 'TRUST',
+                    decimals: 18
+                  },
+                  rpcUrls: ['https://rpc.testnet.intuition.team'],
+                  blockExplorerUrls: ['https://explorer.testnet.intuition.team']
+                }]
+              });
+            }
+          }
+        }
+        
+        setNetworkInfo({
+          chainId,
+          name: 'Intuition Testnet',
+          currency: 'TRUST'
+        });
+      } catch (error) {
+        console.error('Network check failed:', error);
       }
-    }, 0);
+    }
+  };
 
-    const aiTrustScore = finalRoundData.reduce((total, round) => {
-      if (round.playerRole === 'trustor') {
-        return total + (round.aiAction / round.tokensMultiplied); // AI reciprocity
-      } else {
-        return total + (round.aiAction / 100); // AI trust given
-      }
-    }, 0);
+  const handleWalletConnect = (walletAccount) => {
+    setAccount(walletAccount);
+    setGameState('lobby');
+  };
 
-    const winner = playerTrustScore > aiTrustScore ? 'player' : 'ai';
-    
-    setGameState(prev => ({
-      ...prev,
-      winner,
-      gameComplete: true,
-      trustworthyBadgeEligible: winner === 'player' && finalReputationScore > 25
-    }));
+  const handleGameStart = (role, gameData) => {
+    setPlayerRole(role);
+    setCurrentGame(gameData);
+    setGameState('playing');
+  };
+
+  const handleGameEnd = (results) => {
+    setCurrentGame({ ...currentGame, results });
+    setGameState('results');
+  };
+
+  const handleBackToLobby = () => {
+    setGameState('lobby');
+    setCurrentGame(null);
+    setPlayerRole(null);
+  };
+
+  const renderHeader = () => (
+    <div className="glass-morphism border-b border-white/20 p-6">
+      <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-4xl font-bold bg-gradient-to-r from-blue-400 via-purple-400 to-green-400 bg-clip-text text-transparent animate-gradient">
+            🤝 TRUST Game
+          </h1>
+          <p className="text-gray-300 mt-1">
+            Blockchain-based behavioral economics • Explore trust & reciprocity
+          </p>
+        </div>
+        
+        {account && (
+          <div className="flex flex-col items-end gap-2">
+            <div className="flex items-center gap-3">
+              <div className="text-sm text-gray-300">
+                {account.slice(0, 6)}...{account.slice(-4)}
+              </div>
+              <div className="w-3 h-3 bg-green-400 rounded-full animate-pulse"></div>
+            </div>
+            {networkInfo && (
+              <div className="text-xs text-gray-400">
+                {networkInfo.name} • {networkInfo.currency}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  const renderContent = () => {
+    if (!account) {
+      return <WalletConnection onConnect={handleWalletConnect} isConnecting={isConnecting} setIsConnecting={setIsConnecting} />;
+    }
+
+    switch (gameState) {
+      case 'lobby':
+        return (
+          <GameLobby
+            account={account}
+            gameContract={gameContract}
+            onGameStart={handleGameStart}
+          />
+        );
+      case 'playing':
+        return (
+          <GameBoard
+            account={account}
+            gameContract={gameContract}
+            currentGame={currentGame}
+            playerRole={playerRole}
+            onGameEnd={handleGameEnd}
+          />
+        );
+      case 'results':
+        return (
+          <GameResults
+            account={account}
+            gameContract={gameContract}
+            gameData={currentGame}
+            onBackToLobby={handleBackToLobby}
+          />
+        );
+      default:
+        return null;
+    }
   };
 
   return (
-    <WagmiConfig config={config}>
-      <ConnectKitProvider theme="midnight">
-        <div className="min-h-screen bg-gradient-to-br from-gray-900 via-purple-900 to-blue-900">
-          {/* Header */}
-          <div className="p-6 border-b border-purple-500/30 backdrop-blur-lg bg-black/20">
-            <div className="max-w-7xl mx-auto flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 bg-gradient-to-r from-purple-500 to-blue-500 rounded-full flex items-center justify-center">
-                  <span className="text-white font-bold text-xl">👁️</span>
-                </div>
-                <div>
-                  <h1 className="text-3xl lg:text-4xl font-bold bg-gradient-to-r from-purple-400 to-blue-400 bg-clip-text text-transparent">
-                    TRUST Game
-                  </h1>
-                  <p className="text-gray-300 text-sm lg:text-base">
-                    Blockchain-based behavioral economics on Intuition Testnet
-                  </p>
-                </div>
-              </div>
-              
-              <div className="flex flex-wrap items-center gap-3">
-                <button
-                  onClick={() => setActiveTab('game')}
-                  className={`px-4 py-2 rounded-lg font-medium transition-all duration-300 ${
-                    activeTab === 'game'
-                      ? 'bg-purple-600 text-white shadow-lg shadow-purple-500/25'
-                      : 'bg-gray-700/50 text-gray-300 hover:bg-gray-600/50'
-                  }`}
-                >
-                  🎮 Game
-                </button>
-                
-                <button
-                  onClick={() => setActiveTab('reputation')}
-                  className={`px-4 py-2 rounded-lg font-medium transition-all duration-300 ${
-                    activeTab === 'reputation'
-                      ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/25'
-                      : 'bg-gray-700/50 text-gray-300 hover:bg-gray-600/50'
-                  }`}
-                >
-                  🏆 Reputation
-                </button>
-                
-                <button
-                  onClick={() => setActiveTab('badges')}
-                  className={`px-4 py-2 rounded-lg font-medium transition-all duration-300 ${
-                    activeTab === 'badges'
-                      ? 'bg-green-600 text-white shadow-lg shadow-green-500/25'
-                      : 'bg-gray-700/50 text-gray-300 hover:bg-gray-600/50'
-                  }`}
-                >
-                  🎖️ Badges
-                </button>
-
-                <button
-                  onClick={() => setActiveTab('history')}
-                  className={`px-4 py-2 rounded-lg font-medium transition-all duration-300 ${
-                    activeTab === 'history'
-                      ? 'bg-yellow-600 text-white shadow-lg shadow-yellow-500/25'
-                      : 'bg-gray-700/50 text-gray-300 hover:bg-gray-600/50'
-                  }`}
-                >
-                  📊 History
-                </button>
-                
-                <ConnectKitButton />
-              </div>
-            </div>
-          </div>
-
-          {/* Content */}
-          <div className="max-w-7xl mx-auto p-6">
-            {activeTab === 'game' && (
-              <GameInterface 
-                gameState={gameState}
-                aiOpponent={aiOpponent}
-                onStartGame={startNewGame}
-                onSelectRole={selectRole}
-                onPlayRound={playRound}
-              />
-            )}
-            
-            {activeTab === 'reputation' && (
-              <ReputationSystem gameState={gameState} />
-            )}
-            
-            {activeTab === 'badges' && (
-              <NFTBadgeSystem gameState={gameState} />
-            )}
-
-            {activeTab === 'history' && (
-              <GameHistory gameState={gameState} />
-            )}
-          </div>
-        </div>
-      </ConnectKitProvider>
-    </WagmiConfig>
+    <div className="min-h-screen bg-gradient-to-br from-gray-900 via-blue-900 to-purple-900">
+      {renderHeader()}
+      <div className="max-w-6xl mx-auto p-6">
+        {renderContent()}
+      </div>
+      
+      {/* Background Animation */}
+      <div className="fixed inset-0 pointer-events-none overflow-hidden">
+        <div className="absolute top-20 left-10 w-32 h-32 bg-blue-500/10 rounded-full animate-float"></div>
+        <div className="absolute top-40 right-20 w-24 h-24 bg-purple-500/10 rounded-full animate-float" style={{animationDelay: '2s'}}></div>
+        <div className="absolute bottom-20 left-1/4 w-40 h-40 bg-green-500/10 rounded-full animate-float" style={{animationDelay: '4s'}}></div>
+      </div>
+    </div>
   );
 }
 

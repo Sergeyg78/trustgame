@@ -1,83 +1,85 @@
-import React, { useState } from 'react';
-import { useAccount, useConnect, useDisconnect, useNetwork, useSwitchNetwork } from 'wagmi';
-import { ConnectKitButton } from 'connectkit';
+import React from 'react';
 
-const WalletConnection = () => {
-  const { address, isConnected } = useAccount();
-  const { chain } = useNetwork();
-  const { switchNetwork } = useSwitchNetwork();
-  const [isNetworkSupported, setIsNetworkSupported] = useState(true);
-
-  React.useEffect(() => {
-    if (chain && chain.id !== 1025) {
-      setIsNetworkSupported(false);
-    } else {
-      setIsNetworkSupported(true);
+function WalletConnection({ onConnect, isConnecting, setIsConnecting }) {
+  const connectWallet = async () => {
+    if (typeof window.ethereum === 'undefined') {
+      alert('Please install MetaMask to play the TRUST Game!');
+      return;
     }
-  }, [chain]);
 
-  const switchToIntuition = () => {
-    if (switchNetwork) {
-      switchNetwork(1025);
+    setIsConnecting(true);
+    try {
+      const accounts = await window.ethereum.request({
+        method: 'eth_requestAccounts'
+      });
+      
+      if (accounts.length > 0) {
+        onConnect(accounts[0]);
+      }
+    } catch (error) {
+      console.error('Wallet connection failed:', error);
+      alert('Failed to connect wallet. Please try again.');
+    } finally {
+      setIsConnecting(false);
     }
   };
 
-  if (!isConnected) {
-    return (
-      <div className="glass-morphism rounded-xl p-8 max-w-md mx-auto">
-        <div className="text-center">
-          <div className="w-20 h-20 bg-gradient-to-r from-purple-500 to-blue-500 rounded-full flex items-center justify-center mx-auto mb-4">
-            <span className="text-3xl">🔗</span>
-          </div>
-          <h2 className="text-2xl font-bold text-white mb-2">Connect Your Wallet</h2>
-          <p className="text-gray-300 mb-6">
-            Connect your EVM-compatible wallet to start playing the TRUST Game
-          </p>
-          <ConnectKitButton />
-        </div>
-      </div>
-    );
-  }
-
-  if (!isNetworkSupported) {
-    return (
-      <div className="glass-morphism rounded-xl p-8 max-w-md mx-auto">
-        <div className="text-center">
-          <div className="w-20 h-20 bg-gradient-to-r from-red-500 to-orange-500 rounded-full flex items-center justify-center mx-auto mb-4">
-            <span className="text-3xl">⚠️</span>
-          </div>
-          <h2 className="text-2xl font-bold text-white mb-2">Wrong Network</h2>
-          <p className="text-gray-300 mb-6">
-            Please switch to Intuition Testnet to play the TRUST Game
-          </p>
-          <button
-            onClick={switchToIntuition}
-            className="bg-purple-600 hover:bg-purple-700 text-white px-6 py-3 rounded-lg font-medium transition-all duration-300 shadow-lg shadow-purple-500/25"
-          >
-            Switch to Intuition Testnet
-          </button>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="glass-morphism rounded-xl p-6">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 bg-gradient-to-r from-green-500 to-blue-500 rounded-full flex items-center justify-center">
-            <span className="text-white text-sm">✓</span>
+    <div className="flex flex-col items-center justify-center min-h-[70vh] text-center">
+      <div className="glass-morphism rounded-3xl p-12 max-w-2xl mx-auto">
+        <div className="text-8xl mb-8 animate-float">🤝</div>
+        
+        <h2 className="text-4xl font-bold text-white mb-6">
+          Welcome to the TRUST Game
+        </h2>
+        
+        <p className="text-xl text-gray-300 mb-8 leading-relaxed">
+          Explore trust and reciprocity in this 5-round blockchain-based behavioral economics game. 
+          Connect your wallet to start playing against our AI opponent.
+        </p>
+        
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
+          <div className="bg-white/5 rounded-xl p-6">
+            <div className="text-3xl mb-3">🎮</div>
+            <h3 className="font-bold text-white mb-2">5 Rounds</h3>
+            <p className="text-sm text-gray-400">Fixed game length with strategic depth</p>
           </div>
-          <div>
-            <p className="text-white font-medium">Connected to Intuition Testnet</p>
-            <p className="text-gray-400 text-sm">{address?.slice(0, 6)}...{address?.slice(-4)}</p>
+          
+          <div className="bg-white/5 rounded-xl p-6">
+            <div className="text-3xl mb-3">🔒</div>
+            <h3 className="font-bold text-white mb-2">On-Chain</h3>
+            <p className="text-sm text-gray-400">Transparent game logic with hidden variables</p>
+          </div>
+          
+          <div className="bg-white/5 rounded-xl p-6">
+            <div className="text-3xl mb-3">🏆</div>
+            <h3 className="font-bold text-white mb-2">NFT Rewards</h3>
+            <p className="text-sm text-gray-400">Earn TRUSTworthy Badge for winning</p>
           </div>
         </div>
-        <ConnectKitButton />
+        
+        <button
+          onClick={connectWallet}
+          disabled={isConnecting}
+          className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 disabled:opacity-50 disabled:cursor-not-allowed text-white px-12 py-4 rounded-xl font-bold text-xl transition-all duration-300 transform hover:scale-105 animate-pulse-glow"
+        >
+          {isConnecting ? (
+            <div className="flex items-center gap-3">
+              <div className="w-6 h-6 border-t-2 border-white rounded-full animate-spin"></div>
+              Connecting...
+            </div>
+          ) : (
+            '🦊 Connect MetaMask'
+          )}
+        </button>
+        
+        <p className="text-sm text-gray-400 mt-6">
+          Make sure you're on the Intuition Testnet
+        </p>
       </div>
     </div>
   );
-};
+}
 
 export default WalletConnection;
 window.WalletConnection = WalletConnection;

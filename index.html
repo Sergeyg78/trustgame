@@ -2,52 +2,52 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👁️</text></svg>"/>
+    <link rel="icon" type="image/svg+xml" href="/trust-icon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="TRUST Game - Blockchain-based behavioral economics game exploring trust and reciprocity on Intuition Testnet" />
-    <title>TRUST Game | Blockchain Behavioral Economics</title>
+    <meta name="description" content="TRUST Game - Blockchain-based behavioral economics game exploring trust and reciprocity" />
+    <title>TRUST Game - Blockchain Trust & Reciprocity</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              'trust-blue': '#1E40AF',
+              'trust-green': '#059669',
+              'trust-purple': '#7C3AED',
+              'trust-gold': '#F59E0B'
+            },
+            animation: {
+              'float': 'float 6s ease-in-out infinite',
+              'pulse-glow': 'pulse-glow 2s ease-in-out infinite alternate',
+              'gradient': 'gradient 3s ease infinite'
+            }
+          }
+        }
+      }
+    </script>
     <style>
-      .glass-morphism {
-        backdrop-filter: blur(10px);
-        background: rgba(20, 20, 40, 0.8);
-        border: 1px solid rgba(139, 92, 246, 0.3);
-        box-shadow: 0 0 20px 0 rgba(139, 92, 246, 0.2);
+      @keyframes float {
+        0%, 100% { transform: translateY(0px); }
+        50% { transform: translateY(-10px); }
       }
-      
-      .slider::-webkit-slider-thumb {
-        appearance: none;
-        width: 20px;
-        height: 20px;
-        border-radius: 50%;
-        background: linear-gradient(45deg, #8B5CF6, #3B82F6);
-        cursor: pointer;
-        border: 2px solid white;
-        box-shadow: 0 0 10px rgba(139, 92, 246, 0.5);
-      }
-      
-      .slider::-moz-range-thumb {
-        width: 20px;
-        height: 20px;
-        border-radius: 50%;
-        background: linear-gradient(45deg, #8B5CF6, #3B82F6);
-        cursor: pointer;
-        border: 2px solid white;
-        box-shadow: 0 0 10px rgba(139, 92, 246, 0.5);
-      }
-
       @keyframes pulse-glow {
-        0%, 100% { box-shadow: 0 0 20px rgba(139, 92, 246, 0.3); }
-        50% { box-shadow: 0 0 40px rgba(139, 92, 246, 0.6); }
+        0% { box-shadow: 0 0 20px rgba(59, 130, 246, 0.5); }
+        100% { box-shadow: 0 0 30px rgba(59, 130, 246, 0.8); }
       }
-      
-      .animate-pulse-glow {
-        animation: pulse-glow 2s infinite;
+      @keyframes gradient {
+        0%, 100% { background-position: 0% 50%; }
+        50% { background-position: 100% 50%; }
+      }
+      .glass-morphism {
+        backdrop-filter: blur(16px);
+        background: rgba(255, 255, 255, 0.1);
+        border: 1px solid rgba(255, 255, 255, 0.2);
       }
     </style>
   </head>
-  <body>
+  <body class="bg-gradient-to-br from-gray-900 via-blue-900 to-purple-900 min-h-screen">
     <div id="renderDiv"></div>
-    <script type="module" src="app.jsx"></script>
+    <script type="module" src="/app.jsx"></script>
   </body>
 </html>
